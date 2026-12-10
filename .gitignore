@@ -1,0 +1,16 @@
+node_modules/
+vc/
+dist/
+__pycache__/
+.DS_Store
+# never commit customer files: drawings and art go in a folder named inputs/ or samples-private/
+inputs/
+samples-private/
+*.pdf
+*.ai
+vc-patch/
+pga-editor-*.zip
+
+CLAUDE.md
+.venv/
+fonts/

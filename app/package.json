@@ -1,0 +1,2 @@
+{ "name": "pga", "version": "0.1.0", "private": true, "description": "PGA: Production Grade Art",
+  "scripts": { "start": "node server.js" }, "dependencies": { "express": "^4.19.2", "fontkit": "^2.0.4" } }
