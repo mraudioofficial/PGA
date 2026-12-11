@@ -6,9 +6,10 @@ import { separate, readSeparations, showArt } from '/engine/separations.js';
 import { straightenSelection, roundDots } from '/engine/straighten.js';
 import { openPanel } from '/panel.js';
 
-const STYLE = `#pga-button{position:fixed;left:345px;top:4px;z-index:2;background:#ec008c;color:#fff;border:0;border-radius:5px;padding:4px 12px;
+const STYLE = `#pga-button{position:fixed;right:190px;top:4px;z-index:2;background:#ec008c;color:#fff;border:0;border-radius:5px;padding:4px 12px;
 font:600 13px system-ui,sans-serif;cursor:pointer}
-#pga-list{position:fixed;left:345px;top:32px;z-index:99997;min-width:270px;background:#2b2b2b;color:#e8e8e8;border:1px solid #555;border-radius:6px;
+body.with-panel #pga-button{right:530px}body.with-panel #pga-list{right:530px}
+#pga-list{position:fixed;right:190px;top:32px;z-index:99997;min-width:270px;background:#2b2b2b;color:#e8e8e8;border:1px solid #555;border-radius:6px;
 box-shadow:0 6px 24px rgba(0,0,0,.5);font:13px system-ui,sans-serif;padding:4px}
 #pga-list div{padding:7px 12px;border-radius:4px;cursor:pointer}#pga-list div:hover{background:#3d5afe}
 #pga-list hr{border:0;border-top:1px solid #444;margin:4px 0}`;
@@ -24,7 +25,7 @@ export const wirePgaMenu = ({ ready, say, open }) => {
 
   // the layer PGA works on, naming one "art" (with the artist's yes) when the file has none
   const artLayer = async (v) => {
-    const { layers = [], selection = [] } = await v.request('document.inspect', {});
+    const { layers = [], selection = [] } = await v.request('document.inspect', {}).catch(() => ({}));
     let art = layers.find((l) => l.name === 'art');
     if (art) return art;
     const usable = layers.filter((l) => !/^(die cut|separations|traps|pga changes|lettering)/i.test(l.name));
