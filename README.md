@@ -23,6 +23,9 @@ No AI model: plain geometry and fixed rules, so the result is the same every tim
 VectorCraft (MIT/Apache), so the finished file can be edited and exported straight away. Check every file before you make
 films or plates from it.
 
+The **PGA** menu beside the editor's menus runs each step by itself on whatever file is open: clean up, make colours
+meet, straighten, round dots, separate and trap. It works on the layer called "art" and asks before renaming one.
+
 Right-click in the editor to straighten jagged edges or make small blobs into round dots. Shift+right-click for the
 editor's own menu.
 

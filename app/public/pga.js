@@ -6,6 +6,7 @@ import { separate } from '/engine/separations.js';
 import { openPanel } from '/panel.js';
 import { settle, flatColours } from '/engine/settle.js';
 import { wireMenu } from '/menu.js';
+import { wirePgaMenu } from '/pgaMenu.js';
 import { knockOut } from '/engine/knockout.js';
 import { checkLettering } from '/letteringCheck.js';
 import { straightenSelection, roundDots, snapColours, dropEdgeDots, tuckWhite } from '/engine/straighten.js';
@@ -288,5 +289,6 @@ const wire = (w) => {
 };
 wire(window);
 const wireCanvas = wireMenu({ frame, ready, say });
-(async () => { await ready(); wire(frame.contentWindow); wireCanvas(frame.contentWindow); })();
-frame.addEventListener('load', () => { try { wire(frame.contentWindow); wireCanvas(frame.contentWindow); } catch { /* not ready */ } });
+const wireTop = wirePgaMenu({ ready, say, open: (f) => (kindOf(f) === 'drawing' ? fromDrawing : fromPicture)(f) });
+(async () => { await ready(); wire(frame.contentWindow); wireCanvas(frame.contentWindow); wireTop(frame.contentWindow); })();
+frame.addEventListener('load', () => { try { wire(frame.contentWindow); wireCanvas(frame.contentWindow); wireTop(frame.contentWindow); } catch { /* not ready */ } });
