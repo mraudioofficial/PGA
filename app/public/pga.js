@@ -8,6 +8,7 @@ import { settle, flatColours } from '/engine/settle.js';
 import { wireMenu } from '/menu.js';
 import { wirePgaMenu } from '/pgaMenu.js';
 import { knockOut } from '/engine/knockout.js';
+import { bitmapTraps } from '/engine/bitmapTraps.js';
 import { checkLettering } from '/letteringCheck.js';
 import { straightenSelection, roundDots, snapColours, dropEdgeDots, tuckWhite } from '/engine/straighten.js';
 
@@ -259,12 +260,22 @@ const fromDrawing = guarded(async function drawing(file, size = '') {
   if (placed.length) {
     say('Placing the artwork bitmaps…');
     await v.execute('layer.setCurrent', { id: art.id });
+    // the traps between the bitmaps go in first, under them: the darker bitmaps cover them, and the separations move them
+    // to the "traps" layer
+    try {
+      say('Trapping the bitmaps…');
+      for (const t of await bitmapTraps(placed, (b) => at(b).width)) {
+        const p = await v.execute('file.place', { name: 'trap.png', dataBase64: t.png });
+        await v.execute('object.setBounds', at(t.bounds));
+        await v.execute('layer.setProps', { id: p.ids[0], name: `trapstencil ${t.from} ${t.into}` });
+      }
+    } catch (e) { cutNotes.push(`The bitmaps could not be trapped (${e.message}).`); }
     for (const s of placed) {
       const p = await v.execute('file.place', { name: 'stencil.png', dataBase64: s.png });
       await v.execute('object.setBounds', at(s.bounds));
       await v.execute('layer.setProps', { id: p.ids[0], name: `stencil ${s.color}` });
     }
-    cutNotes.push(`${placed.length} bitmaps from the drawing placed untouched, each in its ink, as a finished job keeps them. They are not trapped.`);
+    cutNotes.push(`${placed.length} bitmaps from the drawing placed untouched, each in its ink, as a finished job keeps them. Where one meets another, the lighter is trapped under the darker.`);
   }
   const out = await finish(v, art, { traced, picture, clean: !!j.rebuilt });
   out.notes.unshift(...cutNotes);

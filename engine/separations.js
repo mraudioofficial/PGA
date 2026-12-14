@@ -293,12 +293,14 @@ const fillSeparations = async (v, sep, sources, { spots, white }, notes) => {
   if (type.length) { await run('select.set', { ids: type.map((n) => n.id) }); await run('type.createOutlines'); }
   const stroked = (await all()).filter((n) => paintOf(n, 'stroke'));
   if (stroked.length) { await run('select.set', { ids: stroked.map((n) => n.id) }); await run('object.path.outlineStroke'); }
-  const images = [], blends = [], flat = [], pictures = [];
+  const images = [], blends = [], flat = [], pictures = [], bitTraps = [];
   const list = await swatchList(v), colours = swatchColours(list);
   for (const n of await all()) {
     const paint = paintOf(n, 'fill');
     const stencil = /image/i.test(n.kind.type) && /^stencil (#[0-9a-f]{6})$/i.exec(n.name || '');
-    if (stencil) pictures.push({ id: n.id, hex: stencil[1].toLowerCase() });
+    const trapped = /image/i.test(n.kind.type) && /^trapstencil (#[0-9a-f]{6}) (#[0-9a-f]{6})$/i.exec(n.name || '');
+    if (trapped) bitTraps.push({ id: n.id, from: trapped[1].toLowerCase(), into: trapped[2].toLowerCase() });
+    else if (stencil) pictures.push({ id: n.id, hex: stencil[1].toLowerCase() });
     else if (/image/i.test(n.kind.type)) images.push(n.id);
     else if (colourOf(paint, colours)) flat.push({ id: n.id, rgb: colourOf(paint, colours) });
     else if (paint) blends.push(n.id);
@@ -323,6 +325,7 @@ const fillSeparations = async (v, sep, sources, { spots, white }, notes) => {
     let ink = inks.find((i) => (kind ? i.kind === kind : !i.kind && apart(i.rgb, rgb) < SAME_INK));
     if (!ink) { ink = { kind, rgb, name: kind, swatch: '', ids: [] }; inks.push(ink); }
     (ink.pictures = ink.pictures || []).push(pic.id);
+    (ink.hexes = ink.hexes || []).push(pic.hex);
   }
   // name them from the job's PMS swatches: closest pairs first, each swatch once
   const wanted = list.filter((s) => s.hex && (spots.length ? spots.includes(s.name) : s.spot && !s.group && /^PANTONE/i.test(s.name)));
@@ -340,7 +343,7 @@ const fillSeparations = async (v, sep, sources, { spots, white }, notes) => {
   if (unused.length) notes.push(`Named colours not found in the art: ${unused.join(', ')}.`);
 
   // only what shows of each colour
-  const vectors = (await all()).filter((n) => !pictures.some((p) => p.id === n.id)).map((n) => n.id);
+  const vectors = (await all()).filter((n) => ![...pictures, ...bitTraps].some((p) => p.id === n.id)).map((n) => n.id);
   if (vectors.length) await run('object.pathfinder.merge', { ids: vectors });
   const shown = new Map(inks.map((i) => [i, []]));
   for (const n of await all()) {
@@ -367,14 +370,28 @@ const fillSeparations = async (v, sep, sources, { spots, white }, notes) => {
     ink.hex = hexOf(ink.rgb);
     try { await despurShapes(v, ink.ids); } catch { /* the ink stays as it was */ }
   }
-  const left = rest.filter((id) => !pictures.some((p) => p.id === id));
+  // the bitmaps' traps go to the traps layer, in their lighter ink's sublayer, like every other trap
+  let bitmapCount = 0;
+  if (bitTraps.length) {
+    const layer = trapsOf(await topLayers(v));
+    for (const t of bitTraps) {
+      const from = used.find((i) => (i.hexes || []).includes(t.from)), into = used.find((i) => (i.hexes || []).includes(t.into));
+      if (!layer || !from || !into || from === into) { await run('edit.clear', { ids: [t.id] }); continue; }
+      let row = childrenOf(await nodeOf(v, layer.id)).find((c) => c.name === from.name);
+      if (!row) row = await run('layer.newSublayer', { parent: layer.id, name: from.name });
+      await run('layer.move', { ids: [t.id], target: row.id, place: 'inside' });
+      await run('layer.setProps', { id: t.id, name: trapName(from.name, into.name) });
+      bitmapCount += 1;
+    }
+  }
+  const left = rest.filter((id) => ![...pictures, ...bitTraps].some((p) => p.id === id));
   if (left.length) await run('edit.clear', { ids: left });
   const unmatched = used.filter((i) => i.unmatched).map((i) => i.hex);      // only colours that show
   if (spots.length && unmatched.length) notes.push(`No named colour is close to ${unmatched.join(', ')}: ${unmatched.length > 1 ? 'those inks are' : 'that ink is'} named by colour.`);
 
   // darker inks overprint, so plates output by colour keep the traps under them; white would vanish if it did
   for (const ink of used) if (ink.name !== 'White' && ink.ids.length) await run('attributes.set', { ids: ink.ids, overprintFill: true });
-  let count = 0;
+  let count = bitmapCount;
   for (let a = 0; a < used.length; a += 1) {
     for (let b = a + 1; b < used.length; b += 1) {       // used[a] is the lighter of the two
       const id = await makeTrap(v, used[a], used[b]);
@@ -397,6 +414,7 @@ export const flipTrap = async (v, trap) => {
   const s = await readSeparations(v);
   const ink = (name) => s.inks.find((i) => i.name === name);
   const from = ink(trap.into), into = ink(trap.from);
+  if (/image/i.test((await nodeOf(v, trap.id)).kind.type)) throw new Error('A trap between two bitmaps cannot be flipped yet. Undo switches it off.');
   if (!from || !into) throw new Error('One of those two ink layers was renamed or removed: separate again.');
   const id = await makeTrap(v, from, into);
   if (!id) throw new Error('Those two inks no longer meet.');
