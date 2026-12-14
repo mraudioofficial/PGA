@@ -2,6 +2,9 @@
 // spreads by the trap width, and only what falls under the darker ink is kept. So nothing shows that did not show before,
 // and the bitmaps themselves are not touched. Bitmaps of one grid only; white is a flood on these jobs and is not trapped.
 import { TRAP_IN } from '/engine/separations.js';
+import { trapUnder } from '/engine/dotTrap.js';
+
+const DOT_IN = 0.035;      // a piece no wider than this is a dot of a pattern, not a solid shape
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const lightness = (hex) => { const [r, g, b] = rgb(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -14,20 +17,6 @@ const pixels = async (png) => {
   const mask = new Uint8Array(img.width * img.height);
   for (let i = 0; i < mask.length; i++) mask[i] = d[i * 4 + 3] > 127 ? 1 : 0;
   return { mask, w: img.width, h: img.height };
-};
-// every ink pixel grows into a square of side 2r+1 (sharp corners, as the vector traps have): one pass along, one down
-const grow = (mask, w, h, r) => {
-  const pass = (src, n, m, at) => {
-    const out = new Uint8Array(src.length);
-    for (let j = 0; j < m; j++) {
-      let last = -Infinity;
-      for (let i = 0; i < n; i++) { if (src[at(i, j)]) last = i; if (i - last <= r) out[at(i, j)] = 1; }
-      last = Infinity;
-      for (let i = n - 1; i >= 0; i--) { if (src[at(i, j)]) last = i; if (last - i <= r) out[at(i, j)] = 1; }
-    }
-    return out;
-  };
-  return pass(pass(mask, w, h, (i, j) => j * w + i), h, w, (i, j) => i * w + j);
 };
 const picture = async (mask, w, h, hex) => {
   const c = new OffscreenCanvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), [r, gr, b] = rgb(hex);
@@ -48,15 +37,12 @@ export const bitmapTraps = async (stencils, widthPt) => {
   for (let a = 0; a < read.length; a++) {
     const light = read[a];
     const r = Math.max(1, Math.round((TRAP_IN * 72 * light.w) / widthPt(light.bounds)));
-    let spread = null;
+    const maxDot = Math.round((DOT_IN * 72 * light.w) / widthPt(light.bounds));
     for (let b = a + 1; b < read.length; b++) {
       const dark = read[b];
       if (dark.color === light.color || dark.w !== light.w || dark.h !== light.h || String(dark.bounds) !== String(light.bounds)) continue;
-      spread = spread || grow(light.mask, light.w, light.h, r);
-      const under = new Uint8Array(spread.length);
-      let n = 0;
-      for (let i = 0; i < under.length; i++) if (spread[i] && dark.mask[i] && !light.mask[i]) { under[i] = 1; n++; }
-      if (n) made.push({ from: light.color, into: dark.color, bounds: light.bounds, png: await picture(under, light.w, light.h, light.color) });
+      const { mask } = trapUnder(light.mask, dark.mask, light.w, light.h, r, maxDot);
+      if (mask.some((v) => v)) made.push({ from: light.color, into: dark.color, bounds: light.bounds, png: await picture(mask, light.w, light.h, light.color) });
     }
   }
   return made;
