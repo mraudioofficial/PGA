@@ -2,15 +2,23 @@
 
 # PGA: Production Grade Art
 
-Free-to-use (noncommercial), source-available art production for print shops. Drop in an engineer's drawing (PDF) or any picture (PNG, JPG, WebP) and
-PGA rebuilds it as art on layers, then separates the inks and traps them, the way a production artist would.
+**Prepress software for screen printing, digital printing and decal shops.** PGA is a free-to-use (noncommercial),
+source-available, no-AI tool that does the production artist's repetitive work: it rebuilds an engineer's drawing (PDF) or any
+picture (PNG, JPG, WebP) as clean vector art on layers, then does **colour separations** and **trapping** (ink traps, overprint
+spread, dot-pattern trapping on halftone and one-bit bitmaps) so the file is ready for films, plates or a digital cutter.
+
+Keywords: prepress, print production, screen printing, trapping, colour separation, spot colours, die cut, kiss cut, decals,
+nameplates, overlays, vector tracing, bitmap to vector, halftone dots, SVG, PDF, artwork clean-up.
+
+PGA reads the drawing the way a production artist would and applies fixed rules, so the result is the same every time.
 
 **From an engineer's drawing (PDF)**
 - picks the sheet with the most detailed art, and finds the part's size and cut lines;
 - keeps the drawing's vector art as it is, and places its high-resolution one-colour bitmaps untouched, each in its ink;
 - takes out areas the drawing marks as die-cut by a pattern, knocks them out of the black with 6 pt of bleed, bleeds the
   outline outward and puts a cross in each window;
-- separates one layer per ink and traps the flat-colour shapes (bitmaps are not trapped).
+- separates one layer per ink and traps the flat-colour shapes and the drawing's one-colour grey bitmaps: the lighter grey
+  spreads under the darker one, and a dot pattern is carried on under the darker grey as far as the normal trap.
 
 **From a picture (PNG, JPG, WebP) or art that has to be traced**
 - reads lettering, matches it to a font on your computer and, once you confirm each line, sets it as outlines of that font
