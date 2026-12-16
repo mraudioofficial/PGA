@@ -81,7 +81,9 @@ const paintOf = (n, kind) => ((n.appearance && n.appearance.items) || []).filter
 // decal drawing: 60 sharp points on the traps against 18 at limit 4, the rest being real points of the art). At 4 a corner under
 // about 29 degrees is bevelled: the trap stops short of the tip by less than its own width, which is invisible.
 const TRAP_MITER = 4;
-const makeTrap = async (v, from, into) => {
+// A trap never prints where a third ink shows: the two inks' reaches can meet across a thin keyline of another colour (red and
+// black .008" apart with yellow between), which would leave a hairline of the lighter ink floating on it.
+const makeTrap = async (v, from, into, others = []) => {
   const run = runner(v);
   // a dot screen is not trapped (uniting and growing thousands of dots is what hung the editor); the solid shapes in the same
   // ink are, with the dots taken off copies of them
@@ -95,7 +97,10 @@ const makeTrap = async (v, from, into) => {
   if (intoSolid) await stripDots(v, dark);
   if (fromSolid) await stripDots(v, light);
   // the trap goes into its ink's sublayer of the traps layer, painted like that ink, overprinting
-  const placeTrap = async (made) => {
+  const placeTrap = async (first) => {
+    let made = first;
+    const third = [];
+    for (const ink of others) third.push(...((await screenOf(v, ink.id, ink.ids)) || ink.ids));
     // nothing can be written into a hidden layer: show it while the trap goes in
     const wasShown = layer.visible !== false;
     if (!wasShown) await run('layer.setProps', { id: layer.id, visible: true });
@@ -103,6 +108,21 @@ const makeTrap = async (v, from, into) => {
       let sub = childrenOf(await nodeOf(v, layer.id)).find((c) => c.name === from.name);
       if (!sub) sub = await run('layer.newSublayer', { parent: layer.id, name: from.name });
       await run('layer.move', { ids: [made], target: sub.id, place: 'inside' });
+      if (third.length && third.length <= 400) {
+        // copies of the other inks go in above the trap, as one shape, and are taken out of it
+        let cut = (await run('edit.duplicate', { ids: third })).ids;
+        if (cut.length > 1) { await run('select.set', { ids: cut }); cut = (await run('object.pathfinder.unite', {})).ids; }
+        await run('layer.move', { ids: cut, target: sub.id, place: 'inside' });
+        await run('select.set', { ids: [made, ...cut] });
+        let r = null;
+        try { r = await run('object.pathfinder.minusFront', {}); }
+        catch (e) {
+          if (!/empty/i.test(e.message)) throw e;
+          for (const id of [...cut, first]) { try { await run('edit.clear', { ids: [id] }); } catch { /* used up */ } }
+        }
+        made = (r && r.ids && r.ids[0]) || null;
+        if (!made) return null;                      // all of it lay on other inks: these two do not meet
+      }
       await run('paint.setFill', { ids: [made], ...(from.swatch ? { swatch: from.swatch } : { color: from.hex }) });
       await run('attributes.set', { ids: [made], overprintFill: true });
       await run('layer.setProps', { id: made, name: trapName(from.name, into.name) });
@@ -394,7 +414,7 @@ const fillSeparations = async (v, sep, sources, { spots, white }, notes) => {
   let count = bitmapCount;
   for (let a = 0; a < used.length; a += 1) {
     for (let b = a + 1; b < used.length; b += 1) {       // used[a] is the lighter of the two
-      const id = await makeTrap(v, used[a], used[b]);
+      const id = await makeTrap(v, used[a], used[b], used.filter((i) => i !== used[a] && i !== used[b] && i.ids.length));
       if (!id) continue;
       count += 1;
       const undone = !white && [used[a], used[b]].some((i) => i.name === 'White');
@@ -416,7 +436,7 @@ export const flipTrap = async (v, trap) => {
   const from = ink(trap.into), into = ink(trap.from);
   if (/image/i.test((await nodeOf(v, trap.id)).kind.type)) throw new Error('A trap between two bitmaps cannot be flipped yet. Undo switches it off.');
   if (!from || !into) throw new Error('One of those two ink layers was renamed or removed: separate again.');
-  const id = await makeTrap(v, from, into);
+  const id = await makeTrap(v, from, into, s.inks.filter((i) => i !== from && i !== into && i.ids.length));
   if (!id) throw new Error('Those two inks no longer meet.');
   await runner(v)('edit.clear', { ids: [trap.id] });
   const made = { id, from: trap.into, into: trap.from, on: trap.on, shown: trap.shown };
