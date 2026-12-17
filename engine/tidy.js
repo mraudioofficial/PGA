@@ -260,12 +260,14 @@ export const hideChange = async (v) => {
 };
 
 // ---- making them ----------------------------------------------------------------------------------------------------------
-// Run once on a freshly traced art layer. -> [{ kind, words }] of what was changed.
-export const tidyArt = async (v) => {
+// Run once on a freshly traced art layer, or only on the shapes in `only` (ids the artist selected). -> [{ kind, words }] of what was changed.
+export const tidyArt = async (v, only = null) => {
   const run = runner(v);
   const art = await layerNamed(v, 'art');
   if (!art) return [];
-  const paths = pathsUnder(await nodeOf(v, art.id));
+  const roots = only && only.length ? only : childrenOf(await nodeOf(v, art.id)).map((c) => c.id);
+  const paths = [];
+  for (const id of roots) pathsUnder(await nodeOf(v, id), null, false, paths);
   if (!paths.length) return [];
   const made = [];
   const note = async (kind, words, items) => { await record(v, kind, words, items); made.push({ kind, words }); };
@@ -292,7 +294,7 @@ export const tidyArt = async (v) => {
   // 5. everything else: smoother, with fewer points, never further than SMOOTH_PT from the trace
   const taken = new Set(found.map((f) => `${f.t}.${f.k}`));
   const tempLayer = await run('layer.new', { name: 'smoothing', top: true });
-  await run('layer.move', { ids: childrenOf(await nodeOf(v, art.id)).map((c) => c.id), target: tempLayer.id, place: 'inside', copy: true });
+  await run('layer.move', { ids: roots, target: tempLayer.id, place: 'inside', copy: true });
   const copies = pathsUnder(await nodeOf(v, tempLayer.id));
   const smoothed = [];
   if (copies.length === paths.length) {

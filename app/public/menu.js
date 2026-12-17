@@ -1,5 +1,8 @@
 // PGA's right-click menu on the editor's canvas, for the selected shapes (all of the art when nothing is selected). Hold Shift to get the editor's own menu instead.
 import { findStairs, straightenSelection, findDots, roundDots } from '/engine/straighten.js';
+import { tidyArt, layerNamed } from '/engine/tidy.js';
+import { separate, readSeparations, showArt } from '/engine/separations.js';
+import { openPanel } from '/panel.js';
 
 const STYLE = `.pga-menu{position:fixed;z-index:99999;min-width:260px;background:#2b2b2b;color:#e8e8e8;border:1px solid #555;border-radius:6px;
 box-shadow:0 6px 24px rgba(0,0,0,.5);font:13px system-ui,sans-serif;padding:4px}
@@ -28,11 +31,24 @@ export const wireMenu = ({ frame, ready, say }) => {
     document.body.appendChild(menu);
     const ids = selected.slice();
     const where = whole ? ' (all of the art)' : '';
-    menu.style.left = `${Math.min(x, innerWidth - 300)}px`; menu.style.top = `${Math.min(y, innerHeight - 190)}px`;
+    menu.style.left = `${Math.min(x, innerWidth - 300)}px`; menu.style.top = `${Math.min(y, innerHeight - 280)}px`;
     const report = (text) => { say(text, 'ok'); setTimeout(() => say(''), 5000); };
     const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
     // each entry: how to find what it can do, the words when it can, and what it does
     const entries = [
+      { find: async () => ({ n: ids.length }), n: (f) => f.n, none: 'Nothing to clean up here',
+        text: (f) => `Clean up${whole ? ' all of the art' : ` ${plural(f.n, 'selected shape')}`}<small>True circles, rectangles and slots redrawn exact; other outlines smoothed with fewer points. Every change is listed in PGA changes, with Undo.</small>`,
+        go: async () => {
+          say('Cleaning up…');
+          const had = await readSeparations(v);
+          if (had) await showArt(v);
+          const art = await layerNamed(v, 'art');
+          if (art) await v.execute('layer.setCurrent', { id: art.id });
+          const made = await tidyArt(v, whole ? null : ids);
+          const notes = had ? (await separate(v, { traps: had.on })).notes : [];
+          openPanel(ready, { notes });
+          report(made.length ? `${plural(made.length, 'clean-up change')}.` : 'Nothing needed cleaning up.');
+        } },
       { find: () => findStairs(v, ids, 0.8), n: (f) => f.anchors, none: 'No jagged edges to straighten here',
         text: (f) => `Straighten jagged edges${where}<small>${plural(f.anchors, 'point')} on ${plural(f.paths, 'shape')}: stair-steps and bumps become straight lines, never more than 0.8 pt from the edge. Corners stay sharp.</small>`,
         go: async () => { say('Straightening…'); const r = await straightenSelection(v, ids, 0.8); report(`Straightened ${plural(r.paths, 'shape')}: ${plural(r.anchors, 'point')} removed.`); } },
