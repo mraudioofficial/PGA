@@ -392,9 +392,11 @@ def from_outline(paths, text, size, page_wh):
         return out
 
     def by_dimensions():
-        # the title block's scale could not be read: a full-size view is by far the usual case, so try 1:1 (both sides of the
-        # outline still have to agree with printed dimensions, so a wrong guess finds nothing rather than something false)
-        sc = scale or 1
+        # the title block's scale could not be read and no size was given: a full-size view is by far the usual case, so try 1:1
+        # (both sides of the outline still have to agree with printed dimensions, so a wrong guess finds nothing rather than something false)
+        sc = scale or (1 if not size else None)
+        if not sc:
+            return []
         dims, out = dimensions(text), []
         for c, w, h in shapes:
             ex = min((abs(w / 72 / sc / d - 1) for d in dims), default=9)
