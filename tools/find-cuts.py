@@ -392,15 +392,16 @@ def from_outline(paths, text, size, page_wh):
         return out
 
     def by_dimensions():
-        if not scale:
-            return []
+        # the title block's scale could not be read: a full-size view is by far the usual case, so try 1:1 (both sides of the
+        # outline still have to agree with printed dimensions, so a wrong guess finds nothing rather than something false)
+        sc = scale or 1
         dims, out = dimensions(text), []
         for c, w, h in shapes:
-            ex = min((abs(w / 72 / scale / d - 1) for d in dims), default=9)
-            ey = min((abs(h / 72 / scale / d - 1) for d in dims), default=9)
+            ex = min((abs(w / 72 / sc / d - 1) for d in dims), default=9)
+            ey = min((abs(h / 72 / sc / d - 1) for d in dims), default=9)
             if ex <= 0.015 and ey <= 0.015:
-                near = lambda v: min(dims, key=lambda d: abs(v / 72 / scale / d - 1))
-                out.append({**c, 'scale': scale, 'err': ex + ey, 'matched': 'drawing dimensions %g x %g' % (near(w), near(h))})
+                near = lambda v: min(dims, key=lambda d: abs(v / 72 / sc / d - 1))
+                out.append({**c, 'scale': sc, 'err': ex + ey, 'matched': 'drawing dimensions %g x %g%s' % (near(w), near(h), '' if scale else ' (scale not readable, taken as 1:1)')})
         return out
 
     good = by_quote() or by_dimensions()
