@@ -179,7 +179,7 @@ const flatten = (ring) => {                         // the ring as a polygon: cu
 };
 const asDot = (ring) => {
   if (ring.closed === false || ring.anchors.length < 3) return null;
-  if (ring.anchors.length === 4 && ring.anchors.every((a) => a.in && a.out)) return null;     // already a round dot
+  const smooth4 = ring.anchors.length === 4 && ring.anchors.every((a) => a.in && a.out);     // looks like a round dot: is it one?
   const P = flatten(ring);
   let a2 = 0, cx = 0, cy = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let i = 0; i < P.length; i += 1) {
@@ -191,11 +191,19 @@ const asDot = (ring) => {
   if (!area || !(bw > 0) || !(bh > 0) || Math.max(bw, bh) > DOT_MAX) return null;
   // the smallest dots of a fading screen are a pixel or two, often twice as long as wide: they are dots all the same
   const tiny = Math.max(bw, bh) <= TINY;
-  if (Math.min(bw, bh) / Math.max(bw, bh) < (tiny ? 0.35 : 0.6)) return null;
-  if (area / (Math.PI * (Math.max(bw, bh) / 2) ** 2) < (tiny ? 0.25 : 0.5)) return null;     // too thin or too ragged to be a dot
+  const aspect = Math.min(bw, bh) / Math.max(bw, bh);
+  const round = aspect >= (tiny ? 0.35 : 0.6) && area / (Math.PI * (Math.max(bw, bh) / 2) ** 2) >= (tiny ? 0.25 : 0.5);
+  // a dot with a tail (the trace touched a neighbour's edge) is too long for the test above, but its area is still that of a circle as wide as it is tall
+  const rb = Math.min(bw, bh) / 2, cl = area / (Math.PI * rb ** 2);
+  const bodyFit = (cx0, cy0) => P.filter((q) => Math.abs(Math.hypot(q[0] - cx0, q[1] - cy0) - rb) <= 0.15 * rb).length / P.length >= 0.6;     // most of the outline is one end's circle
+  const tailed = !tiny && !round && aspect >= 0.5 && cl >= 0.85 && cl <= 1.5
+    && (bw >= bh ? [bodyFit(x0 + rb, (y0 + y1) / 2), bodyFit(x1 - rb, (y0 + y1) / 2)] : [bodyFit((x0 + x1) / 2, y0 + rb), bodyFit((x0 + x1) / 2, y1 - rb)]).some(Boolean);
+  if (!round && !tailed) return null;                                                    // too thin or too ragged to be a dot
   const g = a2 * 3;
   const mx = Number.isFinite(cx / g) ? cx / g : (x0 + x1) / 2, my = Number.isFinite(cy / g) ? cy / g : (y0 + y1) / 2;
   const r = Math.sqrt(area / Math.PI), k = r * KAPPA;
+  // four smooth points are a true dot only when they lie on the circle; one pulled out into a tail (a trace that touched a neighbour's edge) is not
+  if (smooth4 && P.every((q) => Math.abs(Math.hypot(q[0] - mx, q[1] - my) - r) <= 0.12 * r)) return null;
   const at = (x, y, ix, iy, ox, oy) => ({ p: [x, y], in: [x + ix, y + iy], out: [x + ox, y + oy] });
   return { closed: true, anchors: [at(mx + r, my, 0, -k, 0, k), at(mx, my + r, k, 0, -k, 0), at(mx - r, my, 0, k, 0, -k), at(mx, my - r, -k, 0, k, 0)] };
 };

@@ -109,6 +109,12 @@ const finish = async (v, art, { traced, picture, clean = false }) => {
     } catch (err) { notes.push(`Edge clean-up skipped: ${err.message}`); }
   }
   if (traced) {
+    // a tiny dot traced from pixels often comes out with a tail where it touched a neighbour's edge: small near-round blobs become true circles
+    try {
+      const top = ((await v.execute('document.node', { id: art.id })).kind.children || []).map((c) => c.id);
+      say('Making dots round…'); const d = await roundDots(v, top);
+      if (d.dots) notes.push(`Round dots: ${d.dots.toLocaleString()} small blob${d.dots === 1 ? '' : 's'} from the trace became true circles.`);
+    } catch (err) { notes.push(`Round dots skipped: ${err.message}`); }
     say('Cleaning up the art…'); changed = await tidyArt(v);
     say('Making the colours meet…');
     const n = await closeSeamsRecorded(v, picture); if (n) notes.push(n);
