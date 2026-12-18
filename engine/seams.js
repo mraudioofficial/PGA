@@ -636,8 +636,11 @@ const sharpenRing = (ring) => {
       const X = [a.p[0] + s * d1[0], a.p[1] + s * d1[1]];
       if (dist(a.p, X) > TUNE.tipReach || dist(b.p, X) > TUNE.tipReach) continue;
       if (vecAng([-d1[0], -d1[1]], d2) > TUNE.tipAngle) continue;
+      // the point keeps the curve handles of the edges on either side (moved with it), or a curved edge would be pulled straight
+      const moved = (h, q) => (h ? [h[0] + X[0] - q[0], h[1] + X[1] - q[1]] : undefined);
+      const tip = { p: X, in: moved(a.in, a.p), out: moved(b.out, b.p) };
       const at = (i + 1) % N === 0 ? N - 1 : i;                                                // the pair a, b
-      if ((i + 1) % N === 0) { an.splice(N - 1, 1); an.splice(0, 1, { p: X }); } else an.splice(at, 2, { p: X });
+      if ((i + 1) % N === 0) { an.splice(N - 1, 1); an.splice(0, 1, tip); } else an.splice(at, 2, tip);
       n += 1; again = true; break;
     }
   }
