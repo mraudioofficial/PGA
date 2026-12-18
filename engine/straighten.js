@@ -225,6 +225,34 @@ export const roundDots = async (v, ids) => {
   return { paths, dots };
 };
 
+// A small dot the colour-meeting steps left with a corner or two in it (a point with no curve handles: a flat spot) is refitted as a
+// true circle, at the size and place it has now, when its outline is already within REFIT_PT of one. -> { dots }
+const REFIT_PT = 0.15;
+export const refitDots = async (v, ids) => {
+  let dots = 0;
+  for (const id of ids) {
+    for (const p of pathsUnder(await nodeOf(v, id))) {
+      let n = 0;
+      const rings = p.rings.map((g) => {
+        if (g.closed === false || g.anchors.length < 2 || g.anchors.length > 8 || !g.anchors.some((a) => !a.in && !a.out)) return g;
+        const P = flatten(g);
+        const xs = P.map((q) => q[0]), ys = P.map((q) => q[1]);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        const bw = x1 - x0, bh = y1 - y0;
+        if (Math.max(bw, bh) > DOT_MAX || Math.min(bw, bh) < 0.5 || Math.min(bw, bh) / Math.max(bw, bh) < 0.8) return g;
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, d = P.map((q) => Math.hypot(q[0] - cx, q[1] - cy));
+        const r = d.reduce((a, b) => a + b, 0) / d.length;
+        if (d.some((q) => Math.abs(q - r) > REFIT_PT)) return g;
+        n += 1;
+        const k = r * KAPPA, at = (x, y, ix, iy, ox, oy) => ({ p: [x, y], in: [x + ix, y + iy], out: [x + ox, y + oy] });
+        return { closed: true, anchors: [at(cx + r, cy, 0, -k, 0, k), at(cx, cy + r, k, 0, -k, 0), at(cx - r, cy, 0, k, 0, -k), at(cx, cy - r, -k, 0, k, 0)] };
+      });
+      if (n) { await setRings(v, p.id, rings); dots += n; }
+    }
+  }
+  return { dots };
+};
+
 // Spurs only, on the given shapes (the separated inks and the traps are built by merging and growing, which leaves a few).
 // -> how many points were dropped.
 export const despurShapes = async (v, ids) => {

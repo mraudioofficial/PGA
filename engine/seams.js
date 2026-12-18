@@ -11,6 +11,7 @@
 // Offset Path and Simplify; no model.
 import { nodeOf, pathsUnder, layerNamed, childrenOf, rgbOf, setRings, record, keepArt, dropKept } from './tidy.js';
 import { samples, shapeOf } from './tidyShapes.js';
+import { refitDots } from './straighten.js';
 
 const R = 0.6;              // how near two different colours' edges must be to count as a seam (points)
 const SAME = 0.01;          // closer than this they are the same edge (PGA drops anything thinner)
@@ -1155,6 +1156,9 @@ export const closeSeams = async (v, { force = false, die = null, picture = null 
     await keepOrUndo('sharpen blunt tips', () => sharpen(v), () => 0);      // last of the shaping: the smoothing re-curves the edges into a tip
     await keepOrUndo('snap sharp corners onto the darker colour', () => snapCorners(v), (x) => uncoveredBig(x).length);
     await keepOrUndo('overlap edges', () => overlap(v), (x) => uncoveredBig(x).length);
+    // the steps above turn a small round dot into a polygon on the darker colour's edge and fit it back down with a corner left in it
+    // (a flat spot): a dot that is still within 0.15 pt of a circle is refitted as a true circle (no gap count: it keeps its size and place)
+    await keepOrUndo('refit small round dots', async () => ({ info: { dots: (await refitDots(v, (await artPaths(v)).map((p) => p.id))).dots } }), () => 0);
   } finally {
     await unstash(v, palette, false);
     SOURCES = {};
