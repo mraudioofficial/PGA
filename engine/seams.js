@@ -615,6 +615,20 @@ const follow = (shapes, metas) => {
 // ---- blunt tips. A traced point often ends in a short flat cut (a pixel or two of the picture) between two long straight edges.
 // Where those two edges, carried on, meet in a point close by, the point is where the art ends: the flat end becomes that point.
 // Only a real tip (the edges meet at tipAngle degrees or less, within tipReach of the flat end); a square end never qualifies.
+const TIP_HOLD = 0.15;     // pt: how far sharpening a tip may move the edges that lead into it
+const curveOf = (a, b) => {
+  const c1 = a.out || a.p, c2 = b.in || b.p;
+  return Array.from({ length: 25 }, (_, k) => { const t = k / 24, u = 1 - t; return [0, 1].map((d) => u * u * u * a.p[d] + 3 * u * u * t * c1[d] + 3 * u * t * t * c2[d] + t * t * t * b.p[d]); });
+};
+const offLine = (q, line) => {              // how far a point is from a polyline
+  let best = Infinity;
+  for (let i = 1; i < line.length; i += 1) {
+    const [ax, ay] = line[i - 1], dx = line[i][0] - ax, dy = line[i][1] - ay, L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, ((q[0] - ax) * dx + (q[1] - ay) * dy) / L)) : 0;
+    best = Math.min(best, Math.hypot(q[0] - ax - t * dx, q[1] - ay - t * dy));
+  }
+  return best;
+};
 const sharpenRing = (ring) => {
   if (!ring.closed || ring.anchors.length < 4) return { ring, n: 0 };
   let an = ring.anchors.map((a) => ({ p: a.p, in: a.in, out: a.out })), n = 0, again = true;
@@ -636,9 +650,13 @@ const sharpenRing = (ring) => {
       const X = [a.p[0] + s * d1[0], a.p[1] + s * d1[1]];
       if (dist(a.p, X) > TUNE.tipReach || dist(b.p, X) > TUNE.tipReach) continue;
       if (vecAng([-d1[0], -d1[1]], d2) > TUNE.tipAngle) continue;
-      // the point keeps the curve handles of the edges on either side (moved with it), or a curved edge would be pulled straight
+      // only the tip may change: the edges on either side must stay where they are (within TIP_HOLD), or the art pulls away from the colour
+      // beside it (a white wedge). The new point takes the curve handles of those edges, moved with it, left in place, or none.
       const moved = (h, q) => (h ? [h[0] + X[0] - q[0], h[1] + X[1] - q[1]] : undefined);
-      const tip = { p: X, in: moved(a.in, a.p), out: moved(b.out, b.p) };
+      const was = [...curveOf(a0, a), ...curveOf(b, b2)];
+      const tip = [{ p: X, in: moved(a.in, a.p), out: moved(b.out, b.p) }, { p: X, in: a.in, out: b.out }, { p: X }]
+        .find((t) => { const now = [...curveOf(a0, t), ...curveOf(t, b2)]; return was.every((q) => offLine(q, now) <= TIP_HOLD); });
+      if (!tip) continue;
       const at = (i + 1) % N === 0 ? N - 1 : i;                                                // the pair a, b
       if ((i + 1) % N === 0) { an.splice(N - 1, 1); an.splice(0, 1, tip); } else an.splice(at, 2, tip);
       n += 1; again = true; break;
