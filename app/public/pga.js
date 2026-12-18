@@ -50,6 +50,20 @@ const load = async (file) => {
   return { canvas: c, data };
 };
 
+// A drawing's art picture, brought down to the trace size by us and not by the tracer: the tracer halves anything over 1024 pixels on a side,
+// which makes every edge twice as coarse (a flat end comes out round, a sharp tip comes out short and blunt). The band of blurred pixels next
+// to the empty page is put to the nearest flat colour first, or the tracer turns it into a ring of the palest colour around the art.
+const forTrace = async (b64, palette) => {
+  const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+  const k = Math.min(1, TRACE_SIDE / Math.max(img.width, img.height));
+  if (k >= 1 && !palette.length) return b64;
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
+  if (palette.length) { const data = g.getImageData(0, 0, c.width, c.height); settle(data, palette, { pageOnly: true }); g.putImageData(data, 0, 0); }
+  return c.toDataURL('image/png').split(',')[1];
+};
+
 let working = false;
 const guarded = (fn) => async (...a) => {
   if (working) return;
@@ -244,7 +258,7 @@ const fromDrawing = guarded(async function drawing(file, size = '') {
       catch (e) { j.notes.push(`The lettering could not be set (${e.message}), so it is traced.`); }
     }
     const left = typed ? typed.artPng : j.artPng;
-    if (!(typed && typed.empty)) { await traceInto(v, art, left, j.artColors, b); traced = true; picture = { png: left, bounds: b }; }
+    if (!(typed && typed.empty)) { await traceInto(v, art, await forTrace(left, j.artColors), j.artColors, b); traced = true; picture = { png: left, bounds: b }; }
     if (typed && typed.svg) {
       await placeBoxed(v, await v.execute('layer.new', { name: 'lettering' }), typed.svg, j.artBounds, b);
       typedNote = `${typed.count} line${typed.count === 1 ? '' : 's'} of lettering set in real type, as you confirmed, on the "lettering" layer.`;
