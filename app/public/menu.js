@@ -49,9 +49,9 @@ export const wireMenu = ({ frame, ready, say }) => {
           openPanel(ready, { notes });
           report(made.length ? `${plural(made.length, 'clean-up change')}.` : 'Nothing needed cleaning up.');
         } },
-      { find: () => findStairs(v, ids, 0.8), n: (f) => f.anchors, none: 'No jagged edges to straighten here',
-        text: (f) => `Straighten jagged edges${where}<small>${plural(f.anchors, 'point')} on ${plural(f.paths, 'shape')}: stair-steps and bumps become straight lines, never more than 0.8 pt from the edge. Corners stay sharp.</small>`,
-        go: async () => { say('Straightening…'); const r = await straightenSelection(v, ids, 0.8); report(`Straightened ${plural(r.paths, 'shape')}: ${plural(r.anchors, 'point')} removed.`); } },
+      { find: () => findStairs(v, ids, 0.3), n: (f) => f.anchors, none: 'No jagged edges to straighten here',
+        text: (f) => `Straighten jagged edges${where}<small>${plural(f.anchors, 'point')} on ${plural(f.paths, 'shape')}: stair-steps and bumps become straight lines, never more than 0.3 pt from the edge. Corners stay sharp.</small>`,
+        go: async () => { if (whole && !confirm('Straighten edges on all of the art? Select shapes first to limit it. Cmd+Z in the editor undoes it, one shape at a time.')) return; say('Straightening…'); const r = await straightenSelection(v, ids, 0.3); report(`Straightened ${plural(r.paths, 'shape')}: ${plural(r.anchors, 'point')} removed.`); } },
       { find: () => findDots(v, ids), n: (f) => f.dots, none: 'No small blobs to make round here',
         text: (f) => `Make small blobs into round dots${where}<small>${plural(f.dots, 'blob')} (nearly round, under 6 pt) become true circles of the same size.</small>`,
         go: async () => { say('Making dots round…'); const r = await roundDots(v, ids); report(`Made ${plural(r.dots, 'dot')} round.`); } },

@@ -83,7 +83,7 @@ export const wirePgaMenu = ({ ready, say, open }) => {
     null,
     ['Clean up the art', onArt('Cleaning up the art…', async (v) => { const made = await tidyArt(v); return `${made.length} clean-up change${made.length === 1 ? '' : 's'}.`; })],
     ['Make colours meet', onArt('Making the colours meet…', async (v) => (await closeSeamsRecorded(v, null)) || 'The colours meet.')],
-    ['Straighten jagged edges', onArt('Straightening…', async (v, art) => { const r = await straightenSelection(v, await shapes(v, art), 0.8); return `Straightened ${r.paths} shape(s): ${r.anchors} points removed.`; })],
+    ['Straighten jagged edges', onArt('Straightening…', async (v, art) => { const sel = ((await v.request('document.inspect', {})).selection || []).length; if (!sel && !confirm('Straighten edges on all of the art? Select shapes first to limit it. Cmd+Z in the editor undoes it, one shape at a time.')) return 'Left as it was.'; const r = await straightenSelection(v, await shapes(v, art), 0.3); return `Straightened ${r.paths} shape(s): ${r.anchors} points removed.`; })],
     ['Make small blobs into round dots', onArt('Making dots round…', async (v, art) => `Made ${(await roundDots(v, await shapes(v, art))).dots} dot(s) round.`)],
     null,
     ['Separate colours and trap', separateNow],
